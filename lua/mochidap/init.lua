@@ -3,7 +3,12 @@
 local visuals = require("mochidap.visuals")
 local deck = require("mochidap.deck")
 
+local exit = require("mochidap.exit")
+
 local M = {
+	smart_quit = exit.smart_quit,
+	write_quit_all = exit.write_quit_all,
+	shutdown = exit.shutdown,
 	open_ui = visuals.open_ui,
 	close_ui = visuals.close_ui,
 	toggle_ui = visuals.toggle_ui,
@@ -25,6 +30,7 @@ local configured = false
 ---@field auto_open? boolean
 ---@field auto_close? boolean
 ---@field virtual_text? boolean
+---@field cleanup? boolean Register quit commands and close sessions before leaving Neovim.
 
 ---@param opts? MochiDapOptions
 function M.setup(opts)
@@ -38,11 +44,12 @@ function M.setup(opts)
 		auto_open = true,
 		auto_close = true,
 		virtual_text = false,
+		cleanup = false,
 	}, opts or {})
 
 	assert(opts.profile == "mochi" or opts.profile == "vscode", "Unknown DAP profile")
 	vim.validate("code_window", opts.code_window, "function", true)
-	for _, name in ipairs({ "auto_open", "auto_close", "virtual_text" }) do
+	for _, name in ipairs({ "auto_open", "auto_close", "virtual_text", "cleanup" }) do
 		vim.validate(name, opts[name], "boolean")
 	end
 	local height = opts.console.height
@@ -52,6 +59,9 @@ function M.setup(opts)
 	)
 
 	visuals.setup(opts)
+	if opts.cleanup then
+		exit.setup()
+	end
 	configured = true
 end
 
