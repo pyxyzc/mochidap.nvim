@@ -4,7 +4,11 @@ local visuals = require("mochidap.visuals")
 local deck = require("mochidap.deck")
 local exit = require("mochidap.exit")
 
+local catalog = require("mochidap.catalog")
+
 local M = {
+	open_catalog = catalog.open,
+	catalog_entries = catalog.entries,
 	smart_quit = exit.smart_quit,
 	write_quit_all = exit.write_quit_all,
 	shutdown = exit.shutdown,
@@ -28,6 +32,7 @@ local configured = false
 ---@field code_window? fun(): integer?
 ---@field auto_open? boolean
 ---@field auto_close? boolean
+---@field catalog? fun(view: table) Custom renderer for the DAP catalog.
 ---@field virtual_text? boolean
 ---@field python? boolean
 ---@field cpp? boolean
@@ -51,6 +56,7 @@ function M.setup(opts)
 	}, opts or {})
 
 	assert(opts.profile == "mochi" or opts.profile == "vscode", "Unknown DAP profile")
+	vim.validate("catalog", opts.catalog, "function", true)
 	vim.validate("code_window", opts.code_window, "function", true)
 	for _, name in ipairs({
 		"auto_open",
@@ -75,6 +81,7 @@ function M.setup(opts)
 		require("mochidap.cpp").setup(require("dap"))
 	end
 	visuals.setup(opts)
+	catalog.setup(opts.catalog)
 	if opts.cleanup then
 		exit.setup()
 	end
