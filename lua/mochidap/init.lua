@@ -30,6 +30,7 @@ local configured = false
 ---@field auto_close? boolean
 ---@field virtual_text? boolean
 ---@field python? boolean
+---@field cpp? boolean
 ---@field cleanup? boolean Register quit commands and close sessions before leaving Neovim.
 
 ---@param opts? MochiDapOptions
@@ -45,6 +46,7 @@ function M.setup(opts)
 		auto_close = true,
 		virtual_text = false,
 		python = false,
+		cpp = false,
 		cleanup = false,
 	}, opts or {})
 
@@ -55,6 +57,7 @@ function M.setup(opts)
 		"auto_close",
 		"virtual_text",
 		"python",
+		"cpp",
 		"cleanup",
 	}) do
 		vim.validate(name, opts[name], "boolean")
@@ -67,6 +70,9 @@ function M.setup(opts)
 
 	if opts.python then
 		require("mochidap.python").setup(require("dap"))
+	end
+	if opts.cpp then
+		require("mochidap.cpp").setup(require("dap"))
 	end
 	visuals.setup(opts)
 	if opts.cleanup then
