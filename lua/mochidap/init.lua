@@ -3,7 +3,6 @@
 local visuals = require("mochidap.visuals")
 local deck = require("mochidap.deck")
 local exit = require("mochidap.exit")
-
 local catalog = require("mochidap.catalog")
 
 local M = {
@@ -23,7 +22,7 @@ local M = {
 	prev_panel = deck.prev_panel,
 }
 
-local configured = false
+local config
 
 ---@class MochiDapOptions
 ---@field profile? "mochi"|"vscode"
@@ -40,7 +39,7 @@ local configured = false
 
 ---@param opts? MochiDapOptions
 function M.setup(opts)
-	if configured then
+	if config then
 		return
 	end
 	opts = vim.tbl_deep_extend("force", {
@@ -85,7 +84,11 @@ function M.setup(opts)
 	if opts.cleanup then
 		exit.setup()
 	end
-	configured = true
+	config = opts
+end
+
+function M.get_config()
+	return vim.deepcopy(config)
 end
 
 return M
