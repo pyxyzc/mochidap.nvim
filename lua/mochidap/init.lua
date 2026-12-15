@@ -1,0 +1,58 @@
+-- SPDX-License-Identifier: GPL-3.0-only
+
+local visuals = require("mochidap.visuals")
+local deck = require("mochidap.deck")
+
+local M = {
+	open_ui = visuals.open_ui,
+	close_ui = visuals.close_ui,
+	toggle_ui = visuals.toggle_ui,
+	toggle_console = visuals.toggle_console,
+	resize_console = visuals.resize_console,
+	get_profile = visuals.get_profile,
+	set_profile = visuals.set_profile,
+	next_panel = deck.next_panel,
+	prev_panel = deck.prev_panel,
+}
+
+local configured = false
+
+---@class MochiDapOptions
+---@field profile? "mochi"|"vscode"
+---@field panels? string[]
+---@field console? { height?: integer }
+---@field code_window? fun(): integer?
+---@field auto_open? boolean
+---@field auto_close? boolean
+---@field virtual_text? boolean
+
+---@param opts? MochiDapOptions
+function M.setup(opts)
+	if configured then
+		return
+	end
+	opts = vim.tbl_deep_extend("force", {
+		profile = "mochi",
+		panels = { "scopes", "stacks", "watches", "breakpoints" },
+		console = { height = 12 },
+		auto_open = true,
+		auto_close = true,
+		virtual_text = false,
+	}, opts or {})
+
+	assert(opts.profile == "mochi" or opts.profile == "vscode", "Unknown DAP profile")
+	vim.validate("code_window", opts.code_window, "function", true)
+	for _, name in ipairs({ "auto_open", "auto_close", "virtual_text" }) do
+		vim.validate(name, opts[name], "boolean")
+	end
+	local height = opts.console.height
+	assert(
+		type(height) == "number" and height >= 4 and height % 1 == 0,
+		"console.height must be an integer >= 4"
+	)
+
+	visuals.setup(opts)
+	configured = true
+end
+
+return M
