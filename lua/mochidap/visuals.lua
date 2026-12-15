@@ -181,8 +181,8 @@ function M.open_ui()
 end
 
 function M.close_ui()
-	deck.close()
 	require("dapui").close()
+	deck.close()
 end
 
 local function apply_profile(profile)
@@ -314,9 +314,7 @@ function M.resize_console(delta)
 end
 
 function M.toggle_ui()
-	if state.profile == "mochi" and not deck.is_open() then
-		M.open_ui()
-	elseif ui_is_open() then
+	if ui_is_open() then
 		M.close_ui()
 	else
 		M.open_ui()

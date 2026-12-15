@@ -29,6 +29,18 @@ local EXCLUDED = {
 local panels, preferred_window
 local index = 1
 local deck_win, code_win
+local deck_buf, code_buf
+local saved_options = {}
+local PANEL_OPTIONS = {
+	list = false,
+	number = false,
+	relativenumber = false,
+	signcolumn = "auto",
+	spell = false,
+	winfixwidth = true,
+	wrap = false,
+	winhighlight = "Normal:DapUINormal,EndOfBuffer:DapUIEndOfBuffer",
+}
 
 local function is_code_window(win)
 	if
@@ -77,8 +89,31 @@ local function winbar()
 	return table.concat(parts, " ") .. "%=%#Comment#Tab/Shift-Tab%*"
 end
 
+local function release()
+	if deck_win and api.nvim_win_is_valid(deck_win) then
+		local opts = vim.wo[deck_win]
+		for name, value in pairs(PANEL_OPTIONS) do
+			if opts[name] == value then
+				opts[name] = saved_options[name]
+			end
+		end
+		if opts.winbar == winbar() then
+			opts.winbar = saved_options.winbar
+		end
+	end
+	deck_win, code_win, deck_buf, code_buf = nil, nil, nil, nil
+end
+
 function M.is_open()
-	return deck_win ~= nil and api.nvim_win_is_valid(deck_win)
+	if not deck_win or not api.nvim_win_is_valid(deck_win) then
+		return false
+	end
+	-- A user can open a file in the panel split. It is now an editing window.
+	if api.nvim_win_get_buf(deck_win) ~= deck_buf then
+		release()
+		return false
+	end
+	return true
 end
 
 local function balance()
@@ -118,6 +153,7 @@ local function move(delta)
 	end
 	index = (index - 1 + delta) % #panels + 1
 	local buf, element = panel_buffer()
+	deck_buf = buf
 	api.nvim_win_set_buf(deck_win, buf)
 	vim.wo[deck_win].winbar = winbar()
 	element.render()
@@ -139,26 +175,42 @@ function M.open()
 	if not code_win then
 		return
 	end
-	local buf = panel_buffer()
-	deck_win = api.nvim_open_win(buf, false, { split = "left", win = code_win })
+	code_buf = api.nvim_win_get_buf(code_win)
+	deck_buf = panel_buffer()
+	deck_win = api.nvim_open_win(deck_buf, false, { split = "left", win = code_win })
 	local opts = vim.wo[deck_win]
-	opts.list = false
-	opts.number = false
-	opts.relativenumber = false
-	opts.signcolumn = "auto"
-	opts.spell = false
-	opts.winfixwidth = true
-	opts.wrap = false
-	opts.winhighlight = "Normal:DapUINormal,EndOfBuffer:DapUIEndOfBuffer"
+	saved_options.winbar = vim.wo[code_win].winbar
+	for name, value in pairs(PANEL_OPTIONS) do
+		saved_options[name] = vim.wo[code_win][name]
+		opts[name] = value
+	end
 	opts.winbar = winbar()
 	balance()
 end
 
 function M.close()
-	if M.is_open() then
-		api.nvim_win_close(deck_win, false)
+	if not M.is_open() then
+		return
 	end
-	deck_win, code_win = nil, nil
+	local win, source = deck_win, code_buf
+	local tab = api.nvim_win_get_tabpage(win)
+	-- After :only, closing the last normal split would fail or close the tab.
+	local last = true
+	for _, other in ipairs(api.nvim_tabpage_list_wins(tab)) do
+		if other ~= win and api.nvim_win_get_config(other).relative == "" then
+			last = false
+			break
+		end
+	end
+	release()
+	if last then
+		if not api.nvim_buf_is_valid(source) then
+			source = api.nvim_create_buf(true, false)
+		end
+		api.nvim_win_set_buf(win, source)
+	else
+		api.nvim_win_close(win, false)
+	end
 end
 
 function M.setup(ids, code_window)
@@ -174,6 +226,18 @@ function M.setup(ids, code_window)
 	panels, preferred_window = ids, code_window
 
 	local group = api.nvim_create_augroup("MochiDapDeck", { clear = true })
+	api.nvim_create_autocmd("BufWinEnter", {
+		group = group,
+		callback = function()
+			if
+				deck_win
+				and api.nvim_get_current_win() == deck_win
+				and api.nvim_win_get_buf(deck_win) ~= deck_buf
+			then
+				release()
+			end
+		end,
+	})
 	api.nvim_create_autocmd({ "WinNew", "WinClosed", "VimResized" }, {
 		group = group,
 		callback = function()
